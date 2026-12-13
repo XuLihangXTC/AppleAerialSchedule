@@ -47,7 +47,7 @@ final class Controller: ObservableObject {
     private func persist(_ profile: Profile, for target: Desktop) throws {
         guard profile.schedule.isValid else { throw Issue("请检查时间和经纬度。") }
         var updated = profiles
-        updated[target.space] = profile
+        updated[target.profileKey] = profile
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(updated).write(to: config, options: .atomic)
@@ -80,7 +80,7 @@ final class Controller: ObservableObject {
     func choose(_ id: String, for target: Desktop) {
         guard editable, Desktops.current() == target else { message = "请先切回要设置的桌面。"; return }
         guard assets.contains(where: { $0.id == id }) else { return }
-        var profile = profiles[target.space] ?? Profile()
+        var profile = profiles[target.profileKey] ?? Profile()
         profile.manual = id
         profile.manualUntil = profile.schedule.slot().stamp
         do {
@@ -93,7 +93,7 @@ final class Controller: ObservableObject {
     }
 
     func resume(_ target: Desktop) {
-        guard var profile = profiles[target.space], profile.enabled else { return }
+        guard var profile = profiles[target.profileKey], profile.enabled else { return }
         profile.manual = nil
         profile.manualUntil = nil
         _ = save(profile, for: target)
@@ -115,7 +115,7 @@ final class Controller: ObservableObject {
             lastSuccess = nil
             if current != explicitTarget { explicitTarget = nil }
         }
-        guard editable, let current, let profile = profiles[current.space] else { return }
+        guard editable, let current, let profile = profiles[current.profileKey] else { return }
         let slot = profile.schedule.slot()
         let override = profile.manualUntil == slot.stamp ? profile.manual : nil
         let targetID = (profile.enabled || explicitTarget == current) ? (override ?? (profile.enabled ? profile.assets[slot.phase] : nil)) : nil
@@ -124,7 +124,7 @@ final class Controller: ObservableObject {
         do {
             let index = try NativeWallpaper.decode(Data(contentsOf: NativeWallpaper.index))
             guard index["AllSpacesAndDisplays"] as? String == "$null"
-            else { throw Issue("请先在「系统设置 → 壁纸」关闭 Show on all Spaces。") }
+            else { throw Issue("请先在「系统设置 → 壁纸」关闭「在所有空间中显示」。") }
             if asset.local {
                 _ = try NativeWallpaper.apply(asset.id, to: current, backup: backup)
                 lastSuccess = (current, asset.id)
@@ -204,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         let title = NSMenuItem(title: controller.desktop?.label ?? "未识别当前桌面", action: nil, keyEquivalent: "")
         menu.addItem(title)
-        if let desktop = controller.desktop, let profile = controller.profiles[desktop.space] {
+        if let desktop = controller.desktop, let profile = controller.profiles[desktop.profileKey] {
             let state = NSMenuItem(title: profile.enabled ? "当前阶段：\(profile.schedule.slot().phase.label)" : "此桌面未启用自动切换", action: nil, keyEquivalent: "")
             menu.addItem(state)
         }

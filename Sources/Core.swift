@@ -12,6 +12,9 @@ struct Desktop: Equatable {
     let space: String
     let display: String
     let label: String
+
+    // macOS stores the original Space under an empty key. Keep app profiles per display.
+    var profileKey: String { space.isEmpty ? "default:\(display)" : space }
 }
 
 enum Desktops {
@@ -34,7 +37,7 @@ enum Desktops {
         guard let entry = displays.first(where: { ($0["Display Identifier"] as? String)?.uppercased() == display })
                 ?? (displays.count == 1 && displays.first?["Display Identifier"] as? String == "Main" ? displays.first : nil),
               let active = entry["Current Space"] as? Record, active["type"] as? Int == 0,
-              let space = (active["uuid"] as? String)?.uppercased(), UUID(uuidString: space) != nil
+              let space = (active["uuid"] as? String)?.uppercased(), space.isEmpty || UUID(uuidString: space) != nil
         else { return nil }
         let all = (entry["Spaces"] as? [Record] ?? []).filter { $0["type"] as? Int == 0 }
         let index = all.firstIndex { ($0["uuid"] as? String)?.uppercased() == space }

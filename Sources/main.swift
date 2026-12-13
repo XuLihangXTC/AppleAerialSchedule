@@ -36,6 +36,13 @@ if CommandLine.arguments.contains("--self-test") {
             try check(NSDictionary(dictionary: NativeWallpaper.selection(updated, at: untouched)!).isEqual(to: record), "Desktop isolation")
         }
         try check(try NativeWallpaper.update(updated, target: target, asset: asset) == nil, "Idempotence")
+        let originalSpace = Desktop(space: "", display: "screen", label: "")
+        let otherDisplay = Desktop(space: "", display: "untouched", label: "")
+        try check(originalSpace.profileKey != otherDisplay.profileKey && target.profileKey == target.space, "Stable profile keys")
+        let updatedOriginalSpace = try NativeWallpaper.update(root, target: originalSpace, asset: asset)!
+        let originalSelection = NativeWallpaper.selection(updatedOriginalSpace, at: originalSpace)
+        try check(NativeWallpaper.choice(originalSelection?["Linked"] as? Record) == asset, "Native empty Space key")
+        try check((updatedOriginalSpace["Spaces"] as? Record)?[originalSpace.profileKey] == nil, "Profile key stays out of native settings")
         var global = root
         global["AllSpacesAndDisplays"] = record
         do {

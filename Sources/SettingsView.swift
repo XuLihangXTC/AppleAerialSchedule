@@ -19,7 +19,7 @@ struct SettingsView: View {
     @ViewState private var selected: String?
     @ViewState private var confirmReload = false
 
-    private var saved: Profile { target.flatMap { controller.profiles[$0.space] } ?? Profile() }
+    private var saved: Profile { target.flatMap { controller.profiles[$0.profileKey] } ?? Profile() }
     private var isCurrent: Bool { target != nil && target == controller.desktop }
     private var canEdit: Bool { isCurrent && controller.editable }
     private var hasChanges: Bool {
@@ -264,7 +264,7 @@ struct SettingsView: View {
             Divider()
             VStack(alignment: .leading, spacing: 8) {
                 Text("macOS 壁纸设置").font(.headline)
-                Text("为各桌面单独换壁纸前，请在系统壁纸设置中关闭「在所有空间显示」。首次使用某张航拍时可能需要下载。")
+                Text("为各桌面单独换壁纸前，请在系统壁纸设置中关闭「在所有空间中显示」。首次使用某张航拍时可能需要下载。")
                     .foregroundStyle(.secondary)
                 Button("打开系统壁纸设置") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension") {
