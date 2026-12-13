@@ -1,6 +1,9 @@
 import AppKit
 import SwiftUI
 
+// Use the property wrapper so builds also work with Command Line Tools.
+private typealias ViewState<Value> = State<Value>
+
 struct SettingsView: View {
     private enum Page: String, CaseIterable {
         case schedule = "切换计划"
@@ -9,12 +12,12 @@ struct SettingsView: View {
     }
 
     @ObservedObject var controller: Controller
-    @State private var page = Page.schedule
-    @State private var target: Desktop?
-    @State private var draft = Profile()
-    @State private var times = Schedule().times.map(Schedule.format)
-    @State private var selected: String?
-    @State private var confirmReload = false
+    @ViewState private var page = Page.schedule
+    @ViewState private var target: Desktop?
+    @ViewState private var draft = Profile()
+    @ViewState private var times = Schedule().times.map(Schedule.format)
+    @ViewState private var selected: String?
+    @ViewState private var confirmReload = false
 
     private var saved: Profile { target.flatMap { controller.profiles[$0.space] } ?? Profile() }
     private var isCurrent: Bool { target != nil && target == controller.desktop }
@@ -329,8 +332,8 @@ private struct AerialPicker: View {
     let label: String
     let assets: [Aerial]
     @Binding var selection: String?
-    @State private var presented = false
-    @State private var query = ""
+    @ViewState private var presented = false
+    @ViewState private var query = ""
     @FocusState private var searchFocused: Bool
 
     private var matches: [Aerial] {
