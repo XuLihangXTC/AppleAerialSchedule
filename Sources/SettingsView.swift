@@ -59,15 +59,39 @@ struct SettingsView: View {
         return nil
     }
 
-    private var presets: [(name: String, ids: [String])] {
-        [("金门大桥", ["GG_A_SUNSET", "GG_A_DAY", "GG_A_SUNSET", "GG_A_EVENING", "GG_A_NIGHT"]),
-         ("太浩湖", ["TA_L_001", "TA_L_002", "TA_D_001", "TA_D_001", "TA_D_002"])].compactMap { name, shots in
-            let ids = shots.compactMap { shot in controller.assets.first { $0.shot == shot }?.id }
-            return ids.count == shots.count ? (name, ids) : nil
-        }
+    @ViewState private var showGuide = false
+    private var presets: [PlanPreset] { PlanPreset.available(in: controller.assets) }
+
+    private func finishGuide(_ preset: PlanPreset?) {
+        UserDefaults.standard.set(true, forKey: "didFinishGuide")
+        showGuide = false
+        guard let preset, canEdit else { return }
+        page = .schedule
+        draft.enabled = true
+        draft.schedule.solar = false
+        draft.schedule.times = preset.times
+        times = preset.times.map(Schedule.format)
+        draft.assets = preset.assets
     }
 
     var body: some View {
+        ZStack {
+            if showGuide {
+                Guide(desktop: canEdit ? target : nil, presets: presets, finish: finishGuide)
+            } else {
+                settings
+            }
+        }
+        .onAppear {
+            loadCurrent()
+            showGuide = controller.profiles.isEmpty && !UserDefaults.standard.bool(forKey: "didFinishGuide")
+        }
+        .onChange(of: controller.desktop) { _, _ in
+            if !hasChanges { loadCurrent() }
+        }
+    }
+
+    private var settings: some View {
         VStack(spacing: 0) {
             header
             Divider()
@@ -88,10 +112,6 @@ struct SettingsView: View {
             footer
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear(perform: loadCurrent)
-        .onChange(of: controller.desktop) { _, _ in
-            if !hasChanges { loadCurrent() }
-        }
         .confirmationDialog("放弃未保存的计划？", isPresented: $confirmReload, titleVisibility: .visible) {
             Button("放弃并载入当前桌面", role: .destructive, action: loadCurrent)
             Button("取消", role: .cancel) {}
@@ -101,15 +121,11 @@ struct SettingsView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 15) {
             HStack(spacing: 12) {
-                Image(systemName: "sun.horizon.fill")
-                    .font(.title2)
-                    .foregroundStyle(.orange)
-                    .frame(width: 44, height: 44)
-                    .background(.orange.opacity(0.13), in: RoundedRectangle(cornerRadius: 11))
-                    .accessibilityHidden(true)
+                Image(nsImage: NSApp.applicationIconImage).resizable()
+                    .frame(width: 52, height: 52).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("航拍壁纸").font(.title2.weight(.semibold))
-                    Text(target?.label ?? "当前没有可编辑的普通桌面")
+                    Text(target?.label ?? "尚未识别到可设置的桌面")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -123,11 +139,19 @@ struct SettingsView: View {
                     }
                 }
             }
-            Picker("设置页面", selection: $page) {
-                ForEach(Page.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            HStack {
+                Picker("设置页面", selection: $page) {
+                    ForEach(Page.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Button { showGuide = true } label: {
+                    Image(systemName: "questionmark.circle").font(.title3)
+                }
+                .buttonStyle(.plain)
+                .help("查看引导与预设方案")
+                .accessibilityLabel("查看引导与预设方案")
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 16)
@@ -135,7 +159,7 @@ struct SettingsView: View {
 
     private var desktopNotice: some View {
         HStack {
-            Label(hasChanges ? "当前桌面已变更。返回原桌面即可继续编辑。" : "请切到普通桌面后再操作。",
+            Label(hasChanges ? "当前桌面已变更。返回原桌面即可继续编辑。" : "请退出 App 全屏，或按 Control + 左右方向键切回桌面。",
                   systemImage: "rectangle.on.rectangle")
                 .foregroundStyle(.secondary)
             Spacer()
@@ -162,8 +186,8 @@ struct SettingsView: View {
                 Spacer()
                 Menu("壁纸组合") {
                     ForEach(presets, id: \.name) { preset in
-                        Button(preset.name) {
-                            draft.assets = Dictionary(uniqueKeysWithValues: zip(Phase.allCases, preset.ids))
+                        Button(preset.theme) {
+                            draft.assets = preset.assets
                         }
                     }
                 }
@@ -259,6 +283,7 @@ struct SettingsView: View {
 
     private var generalPage: some View {
         VStack(alignment: .leading, spacing: 16) {
+            Button("重新查看引导与预设方案") { showGuide = true }
             Toggle("登录时启动", isOn: Binding(get: { controller.login }, set: controller.setLogin))
                 .toggleStyle(.switch)
             Divider()
@@ -266,11 +291,7 @@ struct SettingsView: View {
                 Text("macOS 壁纸设置").font(.headline)
                 Text("为各桌面单独换壁纸前，请在系统壁纸设置中关闭「在所有空间中显示」。首次使用某张航拍时可能需要下载。")
                     .foregroundStyle(.secondary)
-                Button("打开系统壁纸设置") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension") {
-                        NSWorkspace.shared.open(url)
-                    }
-                }
+                WallpaperSettingsLink()
             }
         }
     }

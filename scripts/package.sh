@@ -16,6 +16,8 @@ app="$scratch/航拍壁纸.app"
 executable="$app/Contents/MacOS/AerialSchedule"
 mkdir -p "$(dirname "$executable")"
 cp "$sources/Info.plist" "$app/Contents/Info.plist"
+mkdir -p "$app/Contents/Resources"
+cp "$project/Resources/AppIcon.icns" "$app/Contents/Resources/"
 
 # The bundle requires macOS 27, while the scheduler self-test also runs on older CI hosts.
 if [[ -n "${SWIFTC:-}" ]]; then

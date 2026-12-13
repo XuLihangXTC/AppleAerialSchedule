@@ -10,6 +10,16 @@ if CommandLine.arguments.contains("--self-test") {
         guard try valid() else { throw Issue(message) }
     }
     do {
+        let shots = ["GG_A_SUNSET", "GG_A_DAY", "GG_A_EVENING", "GG_A_NIGHT",
+                     "TA_L_001", "TA_L_002", "TA_D_001", "TA_D_002"]
+        let catalog = shots.map { Aerial(id: $0, name: $0, shot: $0, download: URL(fileURLWithPath: "/")) }
+        let presets = PlanPreset.available(in: catalog)
+        try check(presets.count == 3, "Three preset plans")
+        for plan in presets {
+            try check(Schedule(times: plan.times).isValid && plan.assets.count == Phase.allCases.count, "Complete plan")
+        }
+        try check(PlanPreset.available(in: []).isEmpty, "Empty catalog")
+        try check(PlanPreset.available(in: Array(catalog.prefix(4))).count == 1, "Partial catalog")
         var schedule = Schedule()
         try check(schedule.slot(at: moment(0, 0), calendar: calendar).phase == .night, "Midnight")
         try check(schedule.slot(at: moment(0, 0), calendar: calendar).stamp.contains("-1380-"), "Previous day")
